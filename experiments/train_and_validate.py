@@ -112,9 +112,9 @@ def _build_logged_hparams(model, model_init_args, dataconfig):
 
 
 def train(model_config, data, logdir, experiment_name, version, model_extra_args={}, trainer_extra_args={},
-          experiment_file="", overwrite=True, dataconfig=None, resume_from_checkpoint=None):
+          experiment_file="", overwrite=True, dataconfig=None, resume_from_checkpoint=None, seed=1337):
     """Train a model with the given configuration and log details."""
-    set_random_seeds()
+    set_random_seeds(seed)
 
     model, init_args = utils.instantiate_model_from_config(model_config, **model_extra_args)
     model_name = f"{experiment_name}_{utils.classname(model)}"
@@ -381,7 +381,7 @@ def validate(checkpoint_folder, val_ds, return_mode="single", val_years=(2018, 2
 
 def train_and_validate(model_config, data, dataconfig, logdir, experiment_name, version, model_extra_args={},
                        trainer_extra_args={}, experiment_file="", do_validation=True, val_return_mode="single",
-                       val_years=(2018, 2020, 2022), overwrite=True, resume_from_checkpoint=None):
+                       val_years=(2018, 2020, 2022), overwrite=True, resume_from_checkpoint=None, seed=1337):
     """Wrapper function to train and validate the model."""
     model, output_folder, _, logger, init_args, logged_hparams = train(
         model_config=model_config,
@@ -395,6 +395,7 @@ def train_and_validate(model_config, data, dataconfig, logdir, experiment_name, 
         overwrite=overwrite,
         dataconfig=dataconfig,
         resume_from_checkpoint=resume_from_checkpoint,
+        seed=seed,
     )
 
     save_classes(output_folder, data.classes)

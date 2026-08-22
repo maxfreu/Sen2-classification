@@ -18,7 +18,8 @@ import torch
 import yaml
 from torch.utils.data import DataLoader
 
-from experiments.aug_settings import NO_AUGMENTATIONS, POSITIVE_AUGMENTATIONS
+from experiments.aug_settings import (NO_AUGMENTATIONS, POSITIVE_AUGMENTATIONS,
+                                      SINGLE_AUGMENTATIONS)
 from experiments.train_and_validate import train, load_data, save_classes
 from sen2classification import utils
 from sen2classification.datamodules import seed_worker
@@ -31,17 +32,23 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--variant", choices=("doy", "absolute", "none"), required=True)
 parser.add_argument("--fold", type=int, required=True)
 parser.add_argument(
-    "--augs", choices=("default", "none", "positive"), default="default",
+    "--augs", default="default",
+    choices=("default", "none", "positive") + tuple(SINGLE_AUGMENTATIONS),
     help="default: the full historic recipe (augment_boa_and_time defaults); none: all "
-         "augmentations off; positive: the ablation's winning set (aug_settings.py)")
+         "augmentations off; positive: the ablation's winning set; any "
+         "SINGLE_AUGMENTATIONS name: that augmentation alone (aug_settings.py)")
 parser.add_argument("--smoke", action="store_true", help="few steps only, for testing")
 args = parser.parse_args()
 
 logdir = "output"
-experiment_name = "final_temporal_cv" + {
-    "default": "", "none": "_noaug", "positive": "_posaug"}[args.augs]
-augmentation_overrides = {} if args.augs == "default" else {"augmentation_kwargs": {
-    "none": NO_AUGMENTATIONS, "positive": POSITIVE_AUGMENTATIONS}[args.augs]}
+if args.augs in SINGLE_AUGMENTATIONS:
+    experiment_name = f"final_temporal_cv_saug_{args.augs}"
+    augmentation_overrides = {"augmentation_kwargs": SINGLE_AUGMENTATIONS[args.augs]}
+else:
+    experiment_name = "final_temporal_cv" + {
+        "default": "", "none": "_noaug", "positive": "_posaug"}[args.augs]
+    augmentation_overrides = {} if args.augs == "default" else {"augmentation_kwargs": {
+        "none": NO_AUGMENTATIONS, "positive": POSITIVE_AUGMENTATIONS}[args.augs]}
 
 with open("configs/statistics_223_g-5k.yaml") as f:
     norm_config = yaml.safe_load(f)["data"]

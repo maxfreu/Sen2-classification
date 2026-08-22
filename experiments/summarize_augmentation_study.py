@@ -1,6 +1,7 @@
 import argparse
 import ast
 import csv
+import re
 from pathlib import Path
 
 import yaml
@@ -14,10 +15,25 @@ def parse_metric_value(raw_value):
     try:
         return float(raw_value)
     except ValueError:
-        try:
-            return ast.literal_eval(raw_value)
-        except (SyntaxError, ValueError):
-            return raw_value
+        pass
+    if raw_value.startswith("["):
+        # per-year lists like "[tensor(0.7631), tensor(0.7571)]" or "[np.float64(...)]"
+        return [float(v) for v in re.findall(r"[-+]?\d*\.\d+(?:e-?\d+)?", raw_value)]
+    try:
+        return ast.literal_eval(raw_value)
+    except (SyntaxError, ValueError):
+        return raw_value
+
+
+def get_metric(metrics, name):
+    """Fetch a metric; 'name[i]' indexes into a per-year list metric."""
+    match = re.fullmatch(r"(.+)\[(\d+)\]", name)
+    if match is None:
+        return metrics.get(name)
+    value = metrics.get(match.group(1))
+    if isinstance(value, list) and int(match.group(2)) < len(value):
+        return value[int(match.group(2))]
+    return None
 
 
 def parse_report(report_path):
@@ -284,8 +300,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-root", default="output")
     parser.add_argument("--experiment-name", default="augmentation_study")
-    parser.add_argument("--metric", default="acc_ds_avg_seq_len=64")
-    parser.add_argument("--kl-metric", default="kl_div_ds_avg_seq_len=64")
+    # default: 2022 only (index 1 of the (2021, 2022) per-year list), consistent with
+    # the ladder and temporal-scheme reports
+    parser.add_argument("--metric", default="acc_ds_seq_len=64[1]")
+    parser.add_argument("--kl-metric", default="kl_div_ds_seq_len=64[1]")
     parser.add_argument("--output-prefix", default=None)
     args = parser.parse_args()
 
@@ -304,8 +322,8 @@ def main():
         status = "missing"
         if report_path.exists():
             report_metrics = parse_report(report_path)
-            metric_value = report_metrics.get(args.metric)
-            kl_div_value = report_metrics.get(args.kl_metric)
+            metric_value = get_metric(report_metrics, args.metric)
+            kl_div_value = get_metric(report_metrics, args.kl_metric)
             status = "done" if metric_value is not None else "missing-metric"
 
         if run["group"] == "baseline":
